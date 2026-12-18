@@ -226,6 +226,53 @@ function getCIProCareDisc(cov) {
   return 0;
 }
 
+// ===================== AIA ANNUITY SURE (บำนาญ ได้ชัวร์) =====================
+// อัตราเบี้ยรายปี ต่อทุน 1,000 บาท [ชาย, หญิง] จากโบรชัวร์ AIA (SU0215451 · 26/10/2023)
+// ไม่มีส่วนลดตามทุนในโบรชัวร์ · บำนาญ 15% ของทุน/ปี ตั้งแต่อายุ 60 ถึง 90 (31 ครั้ง)
+var annuity9Rates = {
+  20:[154,168],21:[157,172],22:[161,176],23:[164,179],24:[167,183],25:[171,187],
+  26:[175,190],27:[179,194],28:[183,199],29:[187,202],30:[191,207],31:[195,212],
+  32:[200,216],33:[204,221],34:[209,225],35:[213,230],36:[218,236],37:[223,242],
+  38:[228,247],39:[235,254],40:[241,260],41:[247,267],42:[255,273],43:[262,281],
+  44:[270,288],45:[279,296],46:[287,304],47:[296,313],48:[306,321],49:[316,331],
+  50:[328,340]
+};
+var annuity60Rates = {
+  20:[44,47],21:[46,50],22:[48,51],23:[50,54],24:[51,56],25:[55,58],
+  26:[56,61],27:[59,64],28:[61,67],29:[64,70],30:[70,73],31:[70,77],
+  32:[74,80],33:[79,85],34:[82,89],35:[90,95],36:[92,99],37:[98,106],
+  38:[105,112],39:[111,119],40:[123,129],41:[127,136],42:[137,146],43:[148,157],
+  44:[160,170],45:[178,186],46:[191,201],47:[210,220],48:[232,243],49:[259,270],
+  50:[292,304],51:[333,345],52:[387,398],53:[458,467],54:[557,564],55:[649,676]
+};
+function getAnnuityRate(tbl, age, gender) {
+  var r = tbl[age];
+  if(!r) return 0;
+  return gender === "f" ? r[1] : r[0];
+}
+// ระยะชำระเบี้ย: แผนชำระถึงอายุ X คิดจากอายุเริ่มต้น
+function planPayTerm(plan, startAge) {
+  if(!plan) return 0;
+  if(plan.payToAge) return Math.max(0, plan.payToAge - startAge);
+  return plan.payTerm || 0;
+}
+var ANNUITY_START = 60, ANNUITY_END = 90, ANNUITY_PCT = 0.15;
+function annuityExtraRows(plan, age, gender, cov, annual) {
+  var term = planPayTerm(plan, age);
+  var pays = ANNUITY_END - ANNUITY_START + 1;
+  var perYear = cov * ANNUITY_PCT;
+  var totalPrem = annual * term;
+  var totalAnn = perYear * pays;
+  return [
+    { l:"ชำระเบี้ย", v: term + " ปี (อายุ " + age + "–" + (age + term - 1) + ")" },
+    { l:"เบี้ยรวมตลอดสัญญา", v: "฿" + fmt(totalPrem) },
+    { l:"รับบำนาญปีละ (15% ของทุน)", v: "฿" + fmt(perYear), strong:true },
+    { l:"รับบำนาญอายุ " + ANNUITY_START + "–" + ANNUITY_END + " (" + pays + " ครั้ง)", v: "฿" + fmt(totalAnn), strong:true },
+    { l:"ลดหย่อนภาษีได้ปีละ (สูงสุด)", v: "฿" + fmt(Math.min(annual, 200000)) },
+    { note:"ลดหย่อนได้ไม่เกิน 15% ของเงินได้ และไม่เกิน 200,000 บาท · เสียชีวิตก่อนอายุ 60 รับ 110% ของเบี้ยที่ชำระแล้ว หรือมูลค่าเวนคืน แล้วแต่จำนวนใดมากกว่า · รับประกันจ่ายบำนาญ 15 ปี" }
+  ];
+}
+
 const MAIN_PLANS = [
   {
     id:"20pay", name:"AIA 20PAY LIFE (NON PAR)",
@@ -316,6 +363,32 @@ const MAIN_PLANS = [
       var r = getCIProCareRate(age, gender);
       return "อัตราเบี้ยรวม " + r + " บาท/พัน · ทุนขั้นต่ำ 200,000 บาท";
     },
+  },
+  {
+    id:"annu9", name:"AIA ANNUITY SURE (ชำระ 9 ปี)",
+    tags:["บำนาญ","ลดหย่อนภาษี","ชำระเบี้ย 9 ปี"], color:"#B8860B",
+    minAge:20, maxAge:50, minCov:100000, payTerm:9, annuity:true,
+    calcAnnual: function(age, gender, cov) {
+      var r = getAnnuityRate(annuity9Rates, age, gender);
+      return r ? (r * cov) / 1000 : 0;
+    },
+    rateNote: function(age, gender) {
+      return "อัตราเบี้ย " + getAnnuityRate(annuity9Rates, age, gender) + " บาท/พัน · ทุนขั้นต่ำ 100,000 บาท";
+    },
+    extraRows: annuityExtraRows,
+  },
+  {
+    id:"annu60", name:"AIA ANNUITY SURE (ชำระถึงอายุ 60)",
+    tags:["บำนาญ","ลดหย่อนภาษี","ชำระเบี้ยถึงอายุ 60"], color:"#8D6E00",
+    minAge:20, maxAge:55, minCov:100000, payToAge:60, annuity:true,
+    calcAnnual: function(age, gender, cov) {
+      var r = getAnnuityRate(annuity60Rates, age, gender);
+      return r ? (r * cov) / 1000 : 0;
+    },
+    rateNote: function(age, gender) {
+      return "อัตราเบี้ย " + getAnnuityRate(annuity60Rates, age, gender) + " บาท/พัน · ทุนขั้นต่ำ 100,000 บาท";
+    },
+    extraRows: annuityExtraRows,
   },
 ];
 
@@ -1101,6 +1174,8 @@ function App() {
   var covCISC10 = useCovInput(200000);
   var covCISC20 = useCovInput(200000);
   var covProCare = useCovInput(200000);
+  var covAnnu9   = useCovInput(1000000);
+  var covAnnu60  = useCovInput(1000000);
 
   function toggleRider(planId) {
     setActiveRiders(function(prev) {
@@ -1173,6 +1248,8 @@ function App() {
                : mainPlanId === "cisc10" ? covCISC10
                : mainPlanId === "cisc20" ? covCISC20
                : mainPlanId === "ciprocare" ? covProCare
+               : mainPlanId === "annu9" ? covAnnu9
+               : mainPlanId === "annu60" ? covAnnu60
                : covCISC20;
   var mainCov = covInput.val;
 
@@ -1242,8 +1319,8 @@ function App() {
       box1 = { label:"โรคร้ายแรง (" + mainPlan.name.replace("AIA ","").replace(/ \d+\/\d+$/,"") + ")", val:mainCov, unit:"บาท" };
     var box2 = hbR ? { label:"ชดเชยนอน รพ.", val:hbR.covVal || 0, unit:"บาท/วัน" } : null;
     var termNote = "";
-    if(mainPlan && mainAnnual > 0 && mainPlan.payTerm) {
-      termNote = mainPlan.name.replace("AIA ","").replace(" (NON PAR)","") + " ชำระเบี้ย " + mainPlan.payTerm + " ปี"
+    if(mainPlan && mainAnnual > 0 && planPayTerm(mainPlan, age)) {
+      termNote = mainPlan.name.replace("AIA ","").replace(" (NON PAR)","") + " ชำระเบี้ย " + planPayTerm(mainPlan, age) + " ปี"
         + ((mainPlan.id==="20pay" || mainPlan.name.indexOf("ProCare")>=0 || mainPlan.name.indexOf("SuperCare")>=0) ? " · คุ้มครองถึงอายุ 99 ปี" : "");
     }
     hhInfo = { tier: hhR.subIdx || 0, life: life, box1: box1, box2: box2, gender: gender, age: age, premium: netPremium,
@@ -1425,6 +1502,17 @@ function App() {
                   borderRadius:10,border:"1px solid "+mainPlan.color+"28"}}
                   , React.createElement('span', { style: {fontSize:13,color:MUTED}}, "เบี้ยหลักรายปี")
                   , React.createElement('span', { style: {fontSize:20,fontWeight:700,color:mainPlan.color}}, "฿", fmt(mainAnnual))
+                )
+              )
+              , mainAnnual > 0 && mainPlan.extraRows && (
+                React.createElement('div', { className: "annuity-rows", style: {marginTop:8,padding:"8px 12px",borderRadius:10,background:"#fafafa"}}
+                  , mainPlan.extraRows(mainPlan, age, gender, mainCov, mainAnnual).map(function(x, i){
+                    if(x.note) return React.createElement('div', { key: i, style: {fontSize:11,color:"#999",lineHeight:1.5,marginTop:6}}, x.note);
+                    return React.createElement('div', { key: i, style: {display:"flex",justifyContent:"space-between",gap:8,padding:"4px 0",fontSize:12.5}}
+                      , React.createElement('span', { style: {color:"#666"}}, x.l)
+                      , React.createElement('span', { style: {fontWeight:x.strong?700:600,color:x.strong?mainPlan.color:DARK,whiteSpace:"nowrap"}}, x.v)
+                    );
+                  })
                 )
               )
             )
@@ -2009,7 +2097,7 @@ function App() {
               )
               , MAIN_PLANS.map(function(p) {
                 var active = mainPlanId === p.id;
-                var cov = p.id==="20pay" ? cov20.val : p.id==="endow" ? covEndow.val : p.id==="cisc10" ? covCISC10.val : p.id==="cisc20" ? covCISC20.val : p.id==="ciprocare" ? covProCare.val : covCISC20.val;
+                var cov = p.id==="20pay" ? cov20.val : p.id==="endow" ? covEndow.val : p.id==="cisc10" ? covCISC10.val : p.id==="cisc20" ? covCISC20.val : p.id==="ciprocare" ? covProCare.val : p.id==="annu9" ? covAnnu9.val : p.id==="annu60" ? covAnnu60.val : covCISC20.val;
                 var ageOk  = age >= p.minAge && age <= p.maxAge;
                 var prem   = ageOk && cov >= p.minCov ? p.calcAnnual(age, gender, cov) : null;
                 return (
@@ -2161,7 +2249,7 @@ function App() {
           // แผนหลัก: จ่ายเบี้ยคงที่เฉพาะช่วงชำระเบี้ย (payTerm ปี นับจากอายุเริ่มต้น)
           mainIds.forEach(function(id){
             var pl = findPlan(MAIN_PLANS, id);
-            var payTerm = pl && pl.payTerm ? pl.payTerm : 99;
+            var payTerm = pl && planPayTerm(pl, af) ? planPayTerm(pl, af) : 99;
             if(a < af + payTerm){
               var p = calcMainAtAge(id, rcMainSel[id], rcGender, af);
               if(p!=null && p>0){ yt+=p; hasAny=true; }
@@ -2231,7 +2319,7 @@ function App() {
                     , on && (
                       React.createElement('div', { style: {padding:"4px 13px 12px"}}
                         , !ageOk && React.createElement('div', { style: {fontSize:11,color:"#e05050",marginTop:4}}, "รับประกันอายุ " , pl.minAge, "–", pl.maxAge, " ปี" )
-                        , ageOk && pl.payTerm && React.createElement('div', { style: {fontSize:11,color:"#999",marginTop:4}}, "ชำระเบี้ย " , pl.payTerm, " ปี (อายุ "   , af, "–", af+pl.payTerm-1, ")")
+                        , ageOk && planPayTerm(pl, af) > 0 && React.createElement('div', { style: {fontSize:11,color:"#999",marginTop:4}}, "ชำระเบี้ย " , planPayTerm(pl, af), " ปี (อายุ "   , af, "–", af+planPayTerm(pl, af)-1, ")")
                         , React.createElement('div', { style: {marginTop:4}}
                           , React.createElement('div', { style: {fontSize:11,color:"#888",marginBottom:4}}, "ทุนประกัน (บาท)" )
                           , React.createElement('input', { type: "text", inputMode: "numeric", value: cfg.covStr||"",
@@ -2524,9 +2612,11 @@ function App() {
                   )
                 );
               })
-              , mainPlan && mainPlan.payTerm ? (
+              , mainPlan && planPayTerm(mainPlan, age) ? (
                 React.createElement('div', { style: {fontSize:12,color:"#999",marginTop:2,marginBottom:8,paddingTop:10,borderTop:"1px solid #f0f0f0"}}
-                  , (mainPlan.name.indexOf("ProCare")>=0 || mainPlan.name.indexOf("SuperCare")>=0) ? "ชำระเบี้ย "+mainPlan.payTerm+" ปี · คุ้มครองถึงอายุ 99 ปี" : "ชำระเบี้ย "+mainPlan.payTerm+" ปี"
+                  , (mainPlan.name.indexOf("ProCare")>=0 || mainPlan.name.indexOf("SuperCare")>=0) ? "ชำระเบี้ย "+planPayTerm(mainPlan, age)+" ปี · คุ้มครองถึงอายุ 99 ปี"
+                    : mainPlan.annuity && mainAnnual > 0 ? "ชำระเบี้ย "+planPayTerm(mainPlan, age)+" ปี · รับบำนาญปีละ "+fmt(mainCov*ANNUITY_PCT)+" บาท อายุ "+ANNUITY_START+"–"+ANNUITY_END
+                    : "ชำระเบี้ย "+planPayTerm(mainPlan, age)+" ปี"
                 )
               ) : null
             )
