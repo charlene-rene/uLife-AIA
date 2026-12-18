@@ -228,6 +228,7 @@ function getCIProCareDisc(cov) {
 
 // ===================== AIA ANNUITY SURE (บำนาญ ได้ชัวร์) =====================
 // อัตราเบี้ยรายปี ต่อทุน 1,000 บาท [ชาย, หญิง] จากโบรชัวร์ AIA (SU0215451 · 26/10/2023)
+// ขายเฉพาะแบบชำระเบี้ย 9 ปี (ตรงกับแอป AIA) · ชาย 40 ทุน 800,000 = 192,800/ปี
 // ไม่มีส่วนลดตามทุนในโบรชัวร์ · บำนาญ 15% ของทุน/ปี ตั้งแต่อายุ 60 ถึง 90 (31 ครั้ง)
 var annuity9Rates = {
   20:[154,168],21:[157,172],22:[161,176],23:[164,179],24:[167,183],25:[171,187],
@@ -236,14 +237,6 @@ var annuity9Rates = {
   38:[228,247],39:[235,254],40:[241,260],41:[247,267],42:[255,273],43:[262,281],
   44:[270,288],45:[279,296],46:[287,304],47:[296,313],48:[306,321],49:[316,331],
   50:[328,340]
-};
-var annuity60Rates = {
-  20:[44,47],21:[46,50],22:[48,51],23:[50,54],24:[51,56],25:[55,58],
-  26:[56,61],27:[59,64],28:[61,67],29:[64,70],30:[70,73],31:[70,77],
-  32:[74,80],33:[79,85],34:[82,89],35:[90,95],36:[92,99],37:[98,106],
-  38:[105,112],39:[111,119],40:[123,129],41:[127,136],42:[137,146],43:[148,157],
-  44:[160,170],45:[178,186],46:[191,201],47:[210,220],48:[232,243],49:[259,270],
-  50:[292,304],51:[333,345],52:[387,398],53:[458,467],54:[557,564],55:[649,676]
 };
 function getAnnuityRate(tbl, age, gender) {
   var r = tbl[age];
@@ -365,7 +358,7 @@ const MAIN_PLANS = [
     },
   },
   {
-    id:"annu9", name:"AIA ANNUITY SURE (ชำระ 9 ปี)",
+    id:"annu9", name:"AIA ANNUITY SURE (9Pay)",
     tags:["บำนาญ","ลดหย่อนภาษี","ชำระเบี้ย 9 ปี"], color:"#B8860B",
     minAge:20, maxAge:50, minCov:100000, payTerm:9, annuity:true,
     calcAnnual: function(age, gender, cov) {
@@ -374,19 +367,6 @@ const MAIN_PLANS = [
     },
     rateNote: function(age, gender) {
       return "อัตราเบี้ย " + getAnnuityRate(annuity9Rates, age, gender) + " บาท/พัน · ทุนขั้นต่ำ 100,000 บาท";
-    },
-    extraRows: annuityExtraRows,
-  },
-  {
-    id:"annu60", name:"AIA ANNUITY SURE (ชำระถึงอายุ 60)",
-    tags:["บำนาญ","ลดหย่อนภาษี","ชำระเบี้ยถึงอายุ 60"], color:"#8D6E00",
-    minAge:20, maxAge:55, minCov:100000, payToAge:60, annuity:true,
-    calcAnnual: function(age, gender, cov) {
-      var r = getAnnuityRate(annuity60Rates, age, gender);
-      return r ? (r * cov) / 1000 : 0;
-    },
-    rateNote: function(age, gender) {
-      return "อัตราเบี้ย " + getAnnuityRate(annuity60Rates, age, gender) + " บาท/พัน · ทุนขั้นต่ำ 100,000 บาท";
     },
     extraRows: annuityExtraRows,
   },
@@ -1175,7 +1155,6 @@ function App() {
   var covCISC20 = useCovInput(200000);
   var covProCare = useCovInput(200000);
   var covAnnu9   = useCovInput(1000000);
-  var covAnnu60  = useCovInput(1000000);
 
   function toggleRider(planId) {
     setActiveRiders(function(prev) {
@@ -1249,7 +1228,6 @@ function App() {
                : mainPlanId === "cisc20" ? covCISC20
                : mainPlanId === "ciprocare" ? covProCare
                : mainPlanId === "annu9" ? covAnnu9
-               : mainPlanId === "annu60" ? covAnnu60
                : covCISC20;
   var mainCov = covInput.val;
 
@@ -2097,7 +2075,7 @@ function App() {
               )
               , MAIN_PLANS.map(function(p) {
                 var active = mainPlanId === p.id;
-                var cov = p.id==="20pay" ? cov20.val : p.id==="endow" ? covEndow.val : p.id==="cisc10" ? covCISC10.val : p.id==="cisc20" ? covCISC20.val : p.id==="ciprocare" ? covProCare.val : p.id==="annu9" ? covAnnu9.val : p.id==="annu60" ? covAnnu60.val : covCISC20.val;
+                var cov = p.id==="20pay" ? cov20.val : p.id==="endow" ? covEndow.val : p.id==="cisc10" ? covCISC10.val : p.id==="cisc20" ? covCISC20.val : p.id==="ciprocare" ? covProCare.val : p.id==="annu9" ? covAnnu9.val : covCISC20.val;
                 var ageOk  = age >= p.minAge && age <= p.maxAge;
                 var prem   = ageOk && cov >= p.minCov ? p.calcAnnual(age, gender, cov) : null;
                 return (
