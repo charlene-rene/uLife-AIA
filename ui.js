@@ -361,6 +361,11 @@ var FFG = [['inc', 'รายรับ', '#28b487'], ['fix', 'รายจ่า
 var FFD = { inc: [['เงินเดือน', 'm'], ['โบนัส', 'y'], ['รายได้อื่น', 'm']], fix: [['ค่าบ้าน / ค่าเช่า', 'm'], ['ค่างวดรถ', 'm'], ['โทรศัพท์ / เน็ต', 'm'], ['ประกันเดิม', 'y', 1], ['ประกันรถ', 'y'], ['น้ำมัน / เดินทาง', 'm'], ['ให้พ่อแม่', 'm'], ['บัตรเครดิต / สินเชื่อ', 'm']], 'var': [['ค่าอาหาร', 'm'], ['ช้อปปิ้ง', 'm'], ['อื่น ๆ', 'm']] };
 var FFE = { inc: [40000, 40000, 0], fix: [0, 10000, 1000, 0, 12000, 2000, 2000, 0], 'var': [5000, 3000, 0] };
 function ffNew(ex) { var s = { client: ex ? 'ตัวอย่าง' : '', pct: 15 }; FFG.forEach(function (g) { s[g[0]] = FFD[g[0]].map(function (d, i) { return { name: d[0], per: d[1], ins: d[2] ? 1 : 0, amt: ex ? FFE[g[0]][i] : 0, custom: 0 }; }); }); return s; }
+// คัดลอกข้อความ ใช้ได้ทั้งเครื่องใหม่และเก่า
+function clip(t, say) {
+  function old() { var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); say(ok ? 'คัดลอกแล้ว วางใน LINE ได้เลย' : 'คัดลอกไม่ได้ในหน้านี้'); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { say('คัดลอกแล้ว วางใน LINE ได้เลย'); }, old); else old();
+}
 function per(i) { return i.per === 'y' ? i.amt / 12 : i.amt; }
 function Fact(x) {
   var s = x.ff, T = {}; FFG.forEach(function (g) { T[g[0]] = s[g[0]].reduce(function (a, i) { return a + per(i); }, 0); });
@@ -372,10 +377,7 @@ function Fact(x) {
     o.push('เงินเหลือต่อเดือน: ' + num(left) + ' บาท'); if (left > 0) o.push('งบประกันที่เสนอ (' + pct + '% ของเงินเหลือ): ' + num(pick * 12) + ' บาท/ปี');
     o.push('EasyLife by CHIVAS'); return o.join('\n');
   }
-  function copy() {
-    var t = summary(); function old() { var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); x.say(ok ? 'คัดลอกแล้ว วางใน LINE ได้เลย' : 'คัดลอกไม่ได้ในหน้านี้'); }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { x.say('คัดลอกแล้ว วางใน LINE ได้เลย'); }, old); else old();
-  }
+  function copy() { clip(summary(), x.say); }
   return h('div', null, h('div', { className: 'hero' }, h('p', { className: 'mut' }, 'เงินเหลือต่อเดือน' + (s.client ? ' · ' + s.client : '')), h('div', { className: 'big', style: left < 0 ? { color: '#e5484d' } : null }, h(Num, { v: left }), h('small', null, 'บาท')),
       h('p', { className: 'mut sm', style: { marginTop: 5 } }, T.inc <= 0 ? 'กรอกรายรับเพื่อเริ่มคำนวณ' : left < 0 ? 'รายจ่ายเกินรายรับ วางแผนลดรายจ่ายก่อน' : Math.round(left / T.inc * 100) + '% ของรายรับ ทั้งปี ' + num(left * 12)),
       h('div', { className: 'bar' + (T.fix + T['var'] + L ? '' : ' none') }, T.fix > 0 && h('i', { key: 'a', style: { flexGrow: T.fix, '--c': FFG[1][2] } }), T['var'] > 0 && h('i', { key: 'b', style: { flexGrow: T['var'], '--c': FFG[2][2] } }), L > 0 && h('i', { key: 'c', style: { flexGrow: L, '--c': FFG[0][2] } })),
@@ -392,8 +394,109 @@ function Fact(x) {
       exist > 0 && h('p', { className: 'mut sm', style: { marginTop: 10 } }, 'มีเบี้ยประกันเดิมปีละ ' + num(exist * 12) + ' หักไว้ในรายจ่ายแล้ว')),
     h('button', { className: 'btn main', style: { marginTop: 18 }, onClick: copy }, h(Ic, { n: 'copy' }), 'คัดลอกสรุป ส่ง LINE'), h('p', { className: 'fine' }, 'ข้อมูลเก็บไว้ในเครื่องนี้เท่านั้น'));
 }
+// ---------- ภาษี ปี 2569 (สูตรอยู่ tax.js ชุดเดียวกับหน้า "คำนวณภาษี 2569") ----------
+var TX = [
+  ['inc', 'รายได้', 1, [['seg', 'per', 'หน่วยเงินเดือน', [['m', 'เงินเดือนต่อเดือน'], ['y', 'เงินเดือนทั้งปี']]], ['num', 'pay', 'เงินเดือน', 'ก่อนหักภาษีและประกันสังคม'], ['num', 'bonus', 'โบนัสและรายได้อื่นจากนายจ้าง', 'ทั้งปี'], ['num', 'comm', 'ค่านายหน้า ค่าจ้างฟรีแลนซ์', 'ทั้งปี หักค่าใช้จ่ายรวมกับเงินเดือน'],
+    ['num', 'rent', 'ค่าเช่าบ้านหรือคอนโด', 'ทั้งปี หักค่าใช้จ่าย 30%'], ['num', 'biz', 'ค้าขาย ขายของออนไลน์', 'ทั้งปี หักค่าใช้จ่าย 60%'], ['num', 'prof60', 'แพทย์และงานรักษาโรค', 'รายได้วิชาชีพอิสระทั้งปี หักค่าใช้จ่าย 60%'], ['num', 'prof30', 'กฎหมาย บัญชี วิศวกร สถาปนิก', 'รายได้วิชาชีพอิสระทั้งปี หักค่าใช้จ่าย 30%'], ['num', 'wht', 'ภาษีที่ถูกหักไว้แล้ว', 'ทั้งปี ดูจากใบ 50 ทวิ']]],
+  ['fam', 'ตัวเองและครอบครัว', 0, [['sw', 'spouse', 'มีคู่สมรสที่ไม่มีรายได้', 'จดทะเบียนสมรส 60,000'], ['cnt', 'kids', 'บุตร', 'คนละ 30,000', 9], ['cnt', 'kids2', 'บุตรคนที่ 2 ขึ้นไป เกิดปี 2561 เป็นต้นไป', 'คนละ 60,000 ไม่ต้องนับซ้ำช่องบน', 9], ['cnt', 'parents', 'พ่อแม่อายุ 60 ปีขึ้นไป', 'คนละ 30,000 มีรายได้ไม่เกิน 30,000 ต่อปี', 4],
+    ['cnt', 'disabled', 'ผู้พิการหรือทุพพลภาพที่ดูแล', 'คนละ 60,000', 9], ['num', 'birth', 'ค่าฝากครรภ์และคลอดบุตร', 'ไม่เกิน 60,000 ต่อครรภ์'], ['sw', 'senior', 'ตัวเองอายุ 65 ปีขึ้นไป หรือมีบัตรคนพิการ', 'ยกเว้นรายได้ 190,000']]],
+  ['ins', 'ประกัน', 1, [['num', 'life', 'ประกันชีวิต', 'สัญญา 10 ปีขึ้นไป รวมสุขภาพไม่เกิน 100,000'], ['num', 'health', 'ประกันสุขภาพตัวเอง', 'ไม่เกิน 25,000'], ['num', 'annuity', 'ประกันบำนาญ', '15% ของรายได้ ไม่เกิน 200,000'], ['num', 'parentHealth', 'ประกันสุขภาพพ่อแม่', 'ไม่เกิน 15,000'], ['num', 'spouseLife', 'ประกันชีวิตคู่สมรสที่ไม่มีรายได้', 'ไม่เกิน 10,000'],
+    ['seg', 'ssoMode', 'ประกันสังคม', [['auto', 'ม.33 คิดให้'], ['own', 'ใส่เอง'], ['none', 'ไม่มี']], 1], ['num', 'sso', 'เงินสมทบประกันสังคมที่จ่าย', 'ทั้งปี ไม่เกิน 10,500']]],
+  ['sav', 'กองทุนและเงินออม', 0, [['num', 'pvd', 'กองทุนสำรองเลี้ยงชีพ', 'เฉพาะส่วนที่เราจ่าย 15% ของเงินเดือน'], ['num', 'gpf', 'กบข. หรือกองทุนครูเอกชน', 'เฉพาะส่วนที่เราจ่าย'], ['num', 'rmf', 'RMF', '30% ของรายได้'], ['num', 'nsf', 'กอช.', 'ไม่เกิน 30,000'], ['num', 'esg', 'Thai ESG', '30% ของรายได้ ไม่เกิน 300,000'], ['num', 'esgx', 'Thai ESGX ที่ย้ายจาก LTF', 'ส่วนที่ทยอยใช้ปีนี้ ไม่เกิน 50,000']]],
+  ['oth', 'บ้าน บริจาค และอื่นๆ', 0, [['num', 'home', 'ดอกเบี้ยบ้าน', 'ไม่เกิน 100,000'], ['num', 'don2', 'บริจาคที่หักได้ 2 เท่า', 'โรงพยาบาลรัฐ การศึกษา ใส่ยอดที่จ่ายจริง'], ['num', 'don1', 'บริจาคทั่วไป', 'วัด มูลนิธิ ผ่าน e-Donation'], ['num', 'solar', 'โซลาร์รูฟท็อป', 'ไม่เกิน 200,000 จ่ายตั้งแต่ 3 มี.ค. 2569 เชื่อมต่อไฟฟ้าแล้วในปีนี้'],
+    ['num', 'floodHome', 'ซ่อมบ้านจากน้ำท่วม', 'ไม่เกิน 100,000 น้ำท่วม 15 พ.ค. ถึง 31 ธ.ค. 2569'], ['num', 'floodCar', 'ซ่อมรถจากน้ำท่วม', 'ไม่เกิน 30,000 ช่วงเดียวกัน'], ['num', 'art', 'งานศิลปะ', 'ไม่เกิน 100,000 จากศิลปินที่ขึ้นทะเบียน'], ['num', 'se', 'ลงทุนวิสาหกิจเพื่อสังคม', 'ไม่เกิน 100,000'], ['num', 'party', 'บริจาคพรรคการเมือง', 'ไม่เกิน 10,000']]]
+];
+var TXN = { self: 'ส่วนตัว', spouse: 'คู่สมรส', kids: 'บุตร', parents: 'พ่อแม่', disabled: 'ผู้พิการที่ดูแล', birth: 'ฝากครรภ์และคลอด', sso: 'ประกันสังคม', life: 'ประกันชีวิต', health: 'ประกันสุขภาพ', ann1: 'บำนาญ ในช่องประกันชีวิต', ann2: 'บำนาญ', parentHealth: 'สุขภาพพ่อแม่', spouseLife: 'ประกันชีวิตคู่สมรส', pvd10: 'กองทุนสำรองเลี้ยงชีพ 10,000 แรก',
+  nsf: 'กอช.', rmf: 'RMF', esg: 'Thai ESG', esgx: 'Thai ESGX', home: 'ดอกเบี้ยบ้าน', solar: 'โซลาร์รูฟท็อป', floodHome: 'ซ่อมบ้านจากน้ำท่วม', floodCar: 'ซ่อมรถจากน้ำท่วม', art: 'งานศิลปะ', se: 'วิสาหกิจเพื่อสังคม', party: 'พรรคการเมือง' };
+var TXS = [['https://www.rd.go.th/fileadmin/tax_pdf/pit/2569/Ins90_131169.pdf', 'คู่มือกรอกแบบ ภ.ง.ด.90 ปีภาษี 2569'], ['https://www.rd.go.th/fileadmin/tax_pdf/pit/2569/Ins91_131169.pdf', 'คู่มือกรอกแบบ ภ.ง.ด.91 ปีภาษี 2569'], ['https://www.rd.go.th/fileadmin/user_upload/ebook/pension.pdf', 'ตัวอย่างลดหย่อนประกันบำนาญ กรมสรรพากร'], ['https://www.rd.go.th/557.html', 'รายการลดหย่อน กรมสรรพากร']];
+function taxNew(ex) { return ex ? { per: 'm', ssoMode: 'auto', pay: '50000', bonus: '100000', life: '20000', health: '15000', demo: true } : { per: 'm', ssoMode: 'auto' }; }
+function baht(v) { return Math.round(v).toLocaleString('en-US'); }
+function comma(v) { return v === '' || v == null || (!+v && v !== '0') ? '' : String(v).replace(/^(\d+)/, function (d) { return (+d).toLocaleString('en-US'); }); }
+// ช่องเงินที่ใส่สตางค์ได้ พิมพ์แล้วเคอร์เซอร์ไม่กระโดด
+function TaxNum(p) {
+  var el = useRef(null), at = useRef(null), [txt, setTxt] = useState(null);
+  useLayout(function () { if (at.current == null || !el.current) return; var f = el.current.value, n = f.length, k = at.current; at.current = null; while (n > 0 && k > 0) { n--; if (f[n] !== ',') k--; } while (n && f[n - 1] === ',') n--; try { el.current.setSelectionRange(n, n); } catch (e) {} });
+  return h('input', { ref: el, id: 'tax-' + p.id, className: 'tx-n', inputMode: 'decimal', autoComplete: 'off', placeholder: '0', value: txt != null ? txt : comma(p.v), onFocus: function (e) { if (p.pick) e.target.select(); }, onBlur: function () { setTxt(null); },
+    onChange: function (e) {
+      var t = e.target, v = t.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').replace(/^0+(?=\d)/, '').replace(/^(\d{0,10})\d*/, '$1').replace(/(\.\d\d)\d+/, '$1');
+      at.current = t.value.slice(t.selectionEnd == null ? t.value.length : t.selectionEnd).replace(/[^\d.]/g, '').length;
+      setTxt(v.replace(/^(\d+)/, function (d) { return (+d).toLocaleString('en-US'); })); p.on(v);
+    } });
+}
+function Tax(x) {
+  var T = window.TAX, s = x.tax, r = T.calc(s), a = r.allow, g = T.rights(s), top = useRef(null), [seen, setSeen] = useState(true), [open, setOpen] = useState(function () { var o = {}; TX.forEach(function (c) { o[c[0]] = c[2]; }); return o; });
+  var still = new Date() < new Date(2027, 0, 1); // จ่ายเพิ่มสำหรับปี 2569 ได้ถึง 31 ธ.ค. 2569
+  useEffect(function () { if (!window.IntersectionObserver) return; var io = new IntersectionObserver(function (e) { setSeen(e[e.length - 1].isIntersecting); }, { rootMargin: '-60px 0px 0px' }); io.observe(top.current); return function () { io.disconnect(); }; }, []);
+  function set(k, v) { var n = Object.assign({}, s); delete n.demo; n[k] = v; if (k === 'spouse' && !v && n.parents > 2) n.parents = 2; if (k === 'per' && v !== s.per) { var m = parseFloat(s.pay) || 0; if (m) n.pay = String(Math.round((v === 'y' ? m * 12 : m / 12) * 100) / 100); } x.setTax(n); }
+  function S() { return [].reduce.call(arguments, function (t, k) { return t + a[k]; }, 0); }
+  var used = { life: a.life, health: a.health, annuity: a.ann1 + a.ann2, parentHealth: a.parentHealth, spouseLife: a.spouseLife, sso: a.sso, pvd: r.pvd, gpf: r.gpf, rmf: a.rmf, nsf: a.nsf, esg: a.esg, esgx: a.esgx, birth: a.birth, home: a.home, solar: a.solar, floodHome: a.floodHome, floodCar: a.floodCar, art: a.art, se: a.se, party: a.party };
+  function hint(k) {
+    var v = +s[k] || 0;
+    if (k === 'don2') return v * 2 > r.don2 + .5 ? 'ใช้ลดหย่อนได้ ' + baht(r.don2) : v ? 'ลดหย่อน ' + baht(r.don2) : '';
+    if (k === 'don1') return v > r.don1 + .5 ? 'ใช้ลดหย่อนได้ ' + baht(r.don1) : '';
+    if (k === 'parents') return s.spouse ? 'รวมพ่อแม่ของคู่สมรสได้' : '';
+    return k in used && v > used[k] + .5 ? 'ใช้ลดหย่อนได้ ' + baht(used[k]) : '';
+  }
+  var sum = { inc: r.gross, fam: S('self', 'spouse', 'kids', 'parents', 'disabled', 'birth') + r.senior, ins: S('life', 'health', 'ann1', 'ann2', 'parentHealth', 'spouseLife', 'sso'), sav: S('pvd10', 'nsf', 'rmf', 'esg', 'esgx') + r.pvdEx + r.gpf, oth: S('home', 'solar', 'floodHome', 'floodCar', 'art', 'se', 'party') + r.don1 + r.don2 };
+  function field(f) {
+    var k = f[1], v = s[k], id = 'tax-' + k, t = hint(k);
+    if ((k === 'sso' && s.ssoMode !== 'own') || (k === 'spouseLife' && !s.spouse)) return null;
+    if (f[0] === 'seg') return h('div', { className: 'tx-f', key: k }, f[4] && h('p', { className: 'tx-l', style: { paddingBottom: 6 } }, f[2]), h(Seg, { label: f[2], items: f[3].map(function (i) { return { v: i[0], t: i[1] }; }), v: v, on: function (n) { set(k, n); } }));
+    var name = [f[2], h('small', { key: 1 }, f[3])], c = +v || 0, max = k === 'parents' && !s.spouse ? 2 : f[4];
+    function step(d) { return h('button', { type: 'button', 'aria-label': (d < 0 ? 'ลด ' : 'เพิ่ม ') + f[2], disabled: d < 0 ? c <= 0 : c >= max, onClick: function () { set(k, Math.max(0, c + d)); } }, h(Ic, { n: d < 0 ? 'minus' : 'plus' })); }
+    return h('div', { className: 'tx-f', key: k }, h('div', { className: 'tx-r' }, f[0] === 'num' ? h('label', { className: 'tx-l', htmlFor: id }, name) : h('div', { className: 'tx-l', id: id + '-l' }, name),
+        f[0] === 'num' ? h(TaxNum, { id: k, v: v, pick: s.demo, on: function (n) { set(k, n); } })
+          : f[0] === 'sw' ? h('button', { type: 'button', role: 'switch', className: 'tx-sw', id: id, 'aria-checked': !!v, 'aria-labelledby': id + '-l', onClick: function () { set(k, !v); } })
+            : h('div', { className: 'tx-c', role: 'group', 'aria-labelledby': id + '-l' }, step(-1), h('span', { id: id, 'aria-live': 'polite' }, c), step(1))), t && h('p', { className: 'tx-w', id: id + '-w' }, t));
+  }
+  var at = T.STEPS.findIndex(function (z) { return r.net <= z[0]; }), rate = r.rate ? r.rate * 100 + '%' : 'ยกเว้น';
+  var next = !r.gross ? 'ใส่รายได้ด้านล่าง แล้วภาษีจะขึ้นทันที' : r.flat > r.taxA ? 'รายได้ที่ไม่ใช่เงินเดือนสูง จึงเสียแบบเหมา 0.5% ของรายได้ส่วนนั้น เพราะมากกว่าคิดตามขั้น' : at === 0 ? 'เงินได้สุทธิไม่เกิน 150,000 จึงไม่ต้องเสียภาษี' : at === 7 ? 'อยู่ขั้นสูงสุดแล้ว' : 'อีก ' + baht(T.STEPS[at][0] - r.net) + ' บาทจะขึ้นไปขั้น ' + T.STEPS[at + 1][1] * 100 + '%';
+  function fillOf(z, i) { return (i < at ? 100 : i > at ? 0 : z.hi === Infinity ? Math.min(100, 25 + z.part / 1e5) : z.part / (z.hi - z.lo) * 100) + '%'; }
+  function right(t, z, cap, parts, d) {
+    return h('div', { className: 'tx-right', key: t }, h('div', { className: 'tx-h' }, h('span', null, t), h('b', null, z.room > .5 ? 'เหลือ ' + baht(z.room) : cap ? 'ครบแล้ว' : 'ใช้ไม่ได้')), h('div', { className: 'tx-bar' }, parts.filter(function (q) { return q[0] > 0; }).map(function (q) { return h('i', { key: q[1], style: { width: (cap ? q[0] / cap * 100 : 0) + '%', background: q[1] } }); })),
+      h('p', null, d, z.room > .5 && z.save > .5 ? [' เติมช่องนี้เต็ม ภาษีลดลง ', h('strong', { key: 1 }, baht(z.save)), ' บาท'] : null));
+  }
+  function li(t, v, c) { return h('li', { key: t + c, className: c }, h('span', null, t), h('span', null, v)); }
+  function copy() {
+    clip(['ประมาณการภาษี ปีภาษี 2569', 'รายได้ทั้งปี ' + baht(r.gross) + ' บาท', 'เงินได้สุทธิ ' + baht(r.net) + ' บาท', 'ภาษีทั้งปี ' + baht(r.tax) + ' บาท ฐานภาษี ' + r.rate * 100 + '%', r.wht ? (r.due < 0 ? 'ขอคืนได้ ' + baht(-r.due) + ' บาท' : 'ต้องจ่ายเพิ่ม ' + baht(r.due) + ' บาท') : '',
+      g.life.room > .5 ? 'สิทธิ์ประกันชีวิตและสุขภาพเหลือ ' + baht(g.life.room) + ' บาท' : '', g.ann.room > .5 ? 'สิทธิ์ประกันบำนาญเหลือ ' + baht(g.ann.room) + ' บาท' : '', 'EasyLife by CHIVAS'].filter(Boolean).join('\n'), x.say);
+  }
+  return h('div', { className: 'tx' },
+    h('div', { className: 'tx-mini' + (seen ? '' : ' on'), 'aria-hidden': true }, h('div', null, h('span', null, 'ภาษีปี 2569'), h('b', null, baht(r.tax) + ' บาท'), h('span', null, 'ฐาน ' + r.rate * 100 + '%'))),
+    h('section', { className: 'tx-out', id: 'tax-out' }, h('div', { className: 'hero' }, h('p', { className: 'mut' }, 'ภาษีทั้งปี ปีภาษี 2569'), h('div', { className: 'big' + (r.tax >= 999999.5 ? ' tx-long' : ''), ref: top }, h('span', { id: 'tax-tax' }, h(Num, { v: r.tax })), h('small', null, 'บาท')),
+        h('p', { className: 'tx-sr', role: 'status' }, 'ภาษีทั้งปี ' + baht(r.tax) + ' บาท'),
+        !!r.wht && h('p', { className: 'tx-due' + (r.due < 0 ? ' back' : ''), id: 'tax-due' }, r.due < -.5 ? 'ขอคืนได้ ' + baht(-r.due) + ' บาท' : r.due > .5 ? 'ต้องจ่ายเพิ่ม ' + baht(r.due) + ' บาท' : 'หักไว้พอดี ไม่ต้องจ่ายเพิ่ม'),
+        h('div', { className: 'tx-scale', 'aria-hidden': true }, r.rows.map(function (z, i) { return h('i', { key: i, style: { '--p': i / 7 * 100 + '%', '--w': fillOf(z, i) } }); }), T.STEPS.map(function (z, i) { return h('span', { key: 's' + i, className: i === at && r.net ? 'on' : '' }, z[1] * 100); })),
+        h('div', { className: 'tx-facts' }, [['rate', rate, 'ฐานภาษี'], ['avg', (r.avg * 100).toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%', 'ของรายได้ทั้งปี'], ['net', baht(r.net), 'เงินได้สุทธิ']].map(function (z) { return h('div', { key: z[0] }, h('b', { id: 'tax-' + z[0] }, z[1]), h('span', null, z[2])); })),
+        h('p', { className: 'mut sm', style: { marginTop: 12 }, id: 'tax-next' }, next)),
+      h('div', { className: 'num2' }, h('button', { className: 'btn', onClick: function () { x.swapTax(taxNew(1), 'ใส่ตัวเลขตัวอย่างแล้ว'); } }, 'ดูตัวอย่าง'), h('button', { className: 'btn', onClick: function () { x.swapTax(Object.assign(taxNew(), { per: s.per }), 'ล้างแล้ว'); } }, 'ล้างข้อมูล')),
+      s.demo && h('p', { className: 'mut sm', style: { textAlign: 'center', marginTop: 8 } }, 'ตัวเลขตัวอย่าง แก้ได้เลย')),
+    h('section', { className: 'tx-in' }, TX.map(function (c) { var k = c[0], on = !!open[k]; return h('div', { className: 'tx-s', key: k }, h('h2', null, h('button', { type: 'button', id: 'tax-s-' + k, 'aria-expanded': on, className: on ? 'open' : '', onClick: function () { var o = Object.assign({}, open); o[k] = !on; setOpen(o); } }, h('span', null, c[1]), h('em', { id: 'tax-m-' + k }, sum[k] ? (k === 'inc' ? 'ปีละ ' : 'ลดหย่อน ') + baht(sum[k]) : ''), h(Ic, { n: 'chev', c: 'chev' }))),
+        h('div', { className: 'grow' + (on ? '' : ' shut') }, h('div', { inert: on ? undefined : '' }, c[3].map(field), h('div', { style: { height: 12 } })))); })),
+    h('div', { className: 'tx-rest' },
+      h('section', { className: 'sec' }, h('h2', { className: 'h2' }, still ? 'สิทธิ์ประกันที่ยังเหลือ' : 'สิทธิ์ประกันปี 2569 ที่ไม่ได้ใช้'),
+        h('div', { id: 'tax-rights' }, right('ประกันชีวิตและสุขภาพ', g.life, T.CAP.life, [[a.life, '#4fa8f7'], [a.health, '#9b7bf0'], [a.ann1, '#ee6db5']], 'ใช้ไป ' + baht(T.CAP.life - g.life.room) + ' จาก 100,000' + (a.health ? ' เป็นสุขภาพ ' + baht(a.health) : '') + (a.ann1 ? ' เป็นบำนาญ ' + baht(a.ann1) : '')),
+          right('ประกันบำนาญ', g.ann, g.ann.cap, [[a.ann2, '#ee6db5']], g.ann.cap ? 'ใช้ไป ' + baht(a.ann2) + ' จาก ' + baht(g.ann.cap) : r.gross ? 'กองทุนเกษียณเต็ม 500,000 แล้ว' : 'ขึ้นกับรายได้'),
+          right('สุขภาพพ่อแม่', g.par, T.CAP.parentHealth, [[a.parentHealth, '#ff8a4c']], 'ใช้ไป ' + baht(a.parentHealth) + ' จาก 15,000 พ่อแม่ต้องมีรายได้ไม่เกิน 30,000 ต่อปี'),
+          g.both.save > .5 && g.life.room > .5 && g.ann.room > .5 && h('div', { className: 'tx-sum' }, 'เติมประกันชีวิตและบำนาญเต็มพร้อมกัน ภาษีลดลง', h('b', null, baht(g.both.save) + ' บาท'), h('span', { className: 'sm mut' }, 'จากเบี้ยที่จ่ายเพิ่ม ' + baht(g.both.room) + ' บาท'))),
+        h('p', { className: 'mut sm', style: { marginTop: 12 }, id: 'tax-rnote' }, !r.tax ? 'ตอนนี้ไม่มีภาษีต้องเสีย ซื้อเพิ่มจึงไม่ช่วยลดภาษี' : still ? 'ต้องจ่ายเบี้ยภายใน 31 ธ.ค. 2569 จึงนับเป็นปีนี้ และต้องแจ้งบริษัทประกันว่าจะใช้สิทธิ์ลดหย่อน' : 'หมดเวลาจ่ายเพิ่มสำหรับปี 2569 แล้ว ใช้ดูเพื่อวางแผนปีถัดไป โดยต้องเช็กเกณฑ์ของปีนั้นอีกครั้ง')),
+      h('section', { className: 'sec' }, h('h2', { className: 'h2' }, 'คิดมาอย่างไร'), h('ul', { className: 'tx-calc', id: 'tax-calc' }, li('รายได้ทั้งปี', baht(r.gross), ''),
+          !!r.exempt && li('หัก รายได้ที่ยกเว้น', '−' + baht(r.exempt), ''), !!r.pvdEx && li('กองทุนสำรองเลี้ยงชีพ ส่วนเกิน 10,000', baht(r.pvdEx), 'in'), !!r.gpf && li('กบข. หรือกองทุนครู', baht(r.gpf), 'in'), !!r.senior && li('อายุ 65 ปีขึ้นไป หรือคนพิการ', baht(r.senior), 'in'),
+          li('หัก ค่าใช้จ่าย', '−' + baht(r.expense), ''), !!r.exp12 && li('เงินเดือนและค่านายหน้า 50% ไม่เกิน 100,000', baht(r.exp12), 'in'), !!r.expO && li('รายได้อื่น หักแบบเหมา', baht(r.expO), 'in'),
+          li('หัก ค่าลดหย่อน', '−' + baht(r.allowSum), ''), Object.keys(TXN).filter(function (k) { return a[k]; }).map(function (k) { return li(TXN[k], baht(a[k]), 'in'); }), !!(r.don2 + r.don1) && li('หัก เงินบริจาค ไม่เกิน 10%', '−' + baht(r.don2 + r.don1), ''),
+          li('เงินได้สุทธิ', baht(r.net), 't'), r.rows.filter(function (z) { return z.part > 0; }).map(function (z) { return h('li', { key: 'r' + z.r, className: 'in' }, h('span', null, baht(z.part) + ' × ' + (z.r ? z.r * 100 + '%' : 'ยกเว้น')), h('span', null, baht(z.tax))); }),
+          r.flat > r.taxA && [li('ภาษีตามขั้น', baht(r.taxA), 'in'), li('แบบเหมา 0.5% ของรายได้ที่ไม่ใช่เงินเดือน', baht(r.flat), 'in')], li('ภาษีทั้งปี', baht(r.tax) + ' บาท', 't fin'), !!r.wht && li('หัก ภาษีที่ถูกหักไว้แล้ว', '−' + baht(r.wht), ''), !!r.wht && li(r.due < 0 ? 'ขอคืนได้' : 'จ่ายเพิ่ม', baht(Math.abs(r.due)) + ' บาท', 't')),
+        h('button', { className: 'btn main', style: { marginTop: 18 }, onClick: copy }, h(Ic, { n: 'copy' }), 'คัดลอกสรุป ส่ง LINE')),
+      h('section', { className: 'sec tx-about' }, h('h2', { className: 'h2' }, 'ใช้เกณฑ์ไหน'), h('p', null, 'ปีภาษี 2569 คือรายได้และเงินที่จ่ายตั้งแต่ 1 ม.ค. ถึง 31 ธ.ค. 2569 ยื่นแบบ 1 ม.ค. ถึง 31 มี.ค. 2570 ตัวเลขนี้เป็นการประมาณ ยอดจริงดูจากระบบยื่นแบบของกรมสรรพากร'),
+        h('h3', null, 'ที่มา (ตรวจเมื่อ 29 ธ.ค. 2569)'), h('ul', null, TXS.map(function (z) { return h('li', { key: z[0] }, h('a', { href: z[0], target: '_blank', rel: 'noopener noreferrer' }, z[1])); })),
+        h('h3', null, 'ยังไม่รวมในหน้านี้'), h('ul', null, ['ดอกเบี้ย ปันผล และเครดิตภาษีเงินปันผล', 'เงินก้อนตอนออกจากงาน และการขายบ้านหรือที่ดิน', 'การหักค่าใช้จ่ายตามจริง และการยื่นรวมกับคู่สมรส', 'ลดหย่อนค่าสร้างบ้านใหม่'].map(function (t) { return h('li', { key: t }, t); }))),
+      h('p', { className: 'fine' }, 'ข้อมูลเก็บไว้ในเครื่องนี้เท่านั้น')));
+}
+var TOOLS = [['bmi', 'BMI', Bmi], ['ff', 'Fact-finding', Fact]].concat(window.TAX ? [['tax', 'ภาษี 2569', Tax]] : []);
 function PageTools(x) {
-  return h('div', null, h('div', { style: { maxWidth: 420, margin: '4px auto 14px' } }, h(Seg, { label: 'เครื่องมือ', items: [{ v: 'bmi', t: 'BMI' }, { v: 'ff', t: 'Fact-finding' }], v: x.tool, on: x.setTool })), h('div', { key: x.tool, className: 'page', style: { '--dir': x.tool === 'ff' ? 1 : -1, maxWidth: 620, margin: 'auto' } }, x.tool === 'ff' ? h(Fact, x) : h(Bmi, x)));
+  var i = Math.max(0, TOOLS.findIndex(function (t) { return t[0] === x.tool; })), was = useRef(i), dir = useRef(i ? 1 : -1), t = TOOLS[i];
+  if (was.current !== i) { dir.current = i > was.current ? 1 : -1; was.current = i; }
+  return h('div', null, h('div', { style: { maxWidth: 420, margin: '4px auto 14px' } }, h(Seg, { label: 'เครื่องมือ', items: TOOLS.map(function (z) { return { v: z[0], t: z[1] }; }), v: t[0], on: x.setTool })), h('div', { key: t[0], className: 'page', style: { '--dir': dir.current, maxWidth: t[0] === 'tax' && wide.matches ? 1040 : 620, margin: 'auto' } }, h(t[2], x)));
 }
 
 // ---------- ใบเสนอ ----------
@@ -429,7 +532,7 @@ function fresh() {
   var a = { name: ls('ulife_agent_name'), phone: ls('ulife_agent_phone'), line: ls('ulife_agent_line') }, f = null;
   try { f = JSON.parse(ls('ulife-factfinding-v1')); } catch (e) {}
   var hh = C.newItem(today() > '2026-12-31' ? 'hhnew' : 'hh'); hh.o.p = 1;
-  return { tab: 0, cl: { sex: 'm', age: 35, dob: null }, items: [C.newItem('20pay'), hh], to: 70, tool: 'bmi', bmi: { w: '', h: '' }, ff: f && f.inc && f.fix && f['var'] ? f : ffNew(), agent: { name: !a.name || a.name === OLD ? AG.name : a.name, phone: a.phone == null ? AG.phone : a.phone, line: a.line == null ? AG.line : a.line } };
+  return { tab: 0, cl: { sex: 'm', age: 35, dob: null }, items: [C.newItem('20pay'), hh], to: 70, tool: 'bmi', bmi: { w: '', h: '' }, ff: f && f.inc && f.fix && f['var'] ? f : ffNew(), tax: taxNew(), agent: { name: !a.name || a.name === OLD ? AG.name : a.name, phone: a.phone == null ? AG.phone : a.phone, line: a.line == null ? AG.line : a.line } };
 }
 function heal(s) {
   var f = fresh(); if (!s || !s.cl || !Array.isArray(s.items)) return f;
@@ -469,8 +572,8 @@ function App(p0) {
   }
   // ใส่แบบใหม่แล้วไปหน้าคิดเบี้ยทันที เลื่อนให้เห็นแบบที่เพิ่งใส่
   function add(it, from) { fly(from, CAT[BY[it.id].cat].c); put(it); setFresh({ id: it.id, k: Date.now() }); if (s.tab !== 0) { pos.current[0] = 0; go(0); } }
-  var pl = C.plan(s.items, s.cl), x = { cl: s.cl, items: s.items, plan: pl, to: s.to, ff: s.ff, bmi: s.bmi, tool: s.tool, agent: s.agent, cat: cat, kind: kind, setKind: function (k) { setKind(k); setCat(''); if (window.scrollY > 40) window.scrollTo(0, 0); }, setCat: function (c) { setCat(c); if (window.scrollY > 40) window.scrollTo(0, 0); }, put: put, drop: drop, cut: s.cut, cutOk: function () { up({ cut: [] }); }, add: add, fresh: fresh, say: say, go: go,
-    setTo: function (n) { up({ to: n }); }, setFf: function (f) { up({ ff: f }); }, swapFf: function (f, m) { var was = s.ff; up({ ff: f }); say(m, function () { up({ ff: was }); }); }, setBmi: function (b) { up({ bmi: b }); }, setTool: function (t) { up({ tool: t }); }, setAgent: function (a) { up({ agent: a }); },
+  var pl = C.plan(s.items, s.cl), x = { cl: s.cl, items: s.items, plan: pl, to: s.to, ff: s.ff, bmi: s.bmi, tax: s.tax, tool: s.tool, agent: s.agent, cat: cat, kind: kind, setKind: function (k) { setKind(k); setCat(''); if (window.scrollY > 40) window.scrollTo(0, 0); }, setCat: function (c) { setCat(c); if (window.scrollY > 40) window.scrollTo(0, 0); }, put: put, drop: drop, cut: s.cut, cutOk: function () { up({ cut: [] }); }, add: add, fresh: fresh, say: say, go: go,
+    setTo: function (n) { up({ to: n }); }, setFf: function (f) { up({ ff: f }); }, swapFf: function (f, m) { var was = s.ff; up({ ff: f }); say(m, function () { up({ ff: was }); }); }, setBmi: function (b) { up({ bmi: b }); }, setTax: function (t) { up({ tax: t }); }, swapTax: function (t, m) { var was = s.tax; up({ tax: t }); say(m, function () { up({ tax: was }); }); }, setTool: function (t) { up({ tool: t }); }, setAgent: function (a) { up({ agent: a }); },
     detail: function (id) { setToast(null); setSheet({ k: 'plan', id: id }); }, propose: function () { setToast(null); setSheet({ k: 'card' }); }, browse: function (k) { setKind(k || 'main'); setCat(''); pos.current[1] = 0; go(1); }, clear: function () { var was = s.items; up({ items: [] }); say('ล้างแผนแล้ว', function () { up({ items: was }); }); } };
   var nav = h('nav', { className: 'nav', 'aria-label': 'เมนู' }, h('div', null, h('span', { className: 'glide', style: { transform: 'translateX(' + s.tab * 100 + '%)' } }), TABS.map(function (t, i) { return h('button', { key: i, id: 'tab' + i, 'aria-current': s.tab === i ? 'page' : undefined, onClick: function () { go(i); } }, h(Ic, { n: t[0] }), t[1], i === 0 && s.items.length > 0 && h('span', { key: s.items.length, className: 'cnt pop' }, s.items.length)); })));
   var off = function () { setSheet(null); };
