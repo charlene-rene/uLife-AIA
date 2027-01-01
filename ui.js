@@ -20,6 +20,7 @@ var IC = {
   search: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM20 20l-4.700-4.700', x: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', check: 'M5 12.500l4.700 4.700L19 7.500', chev: 'M6 9l6 6 6-6', minus: 'M5 12h14',
   man: 'M12 11a3.700 3.700 0 1 0 0-7.400 3.700 3.700 0 0 0 0 7.400zM5 20.500c.4-4 3.200-6.500 7-6.500s6.600 2.500 7 6.500', woman: 'M12 11.500a3.700 3.700 0 1 0 0-7.400 3.700 3.700 0 0 0 0 7.400zM8.300 8c-.5 2-1 3.500-2 4.800M15.700 8c.5 2 1 3.500 2 4.800M5 20.500c.6-3.700 3.300-6 7-6s6.400 2.300 7 6',
   bin: 'M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 11v5M13.800 11v5', swap: 'M7 4.500 3.500 8 7 11.500M4 8h14.500M17 12.500l3.500 3.500-3.500 3.500M20 16H5.500',
+  phone: 'M6.600 3.800h2.700l1.700 4.300-2.100 1.500a11.500 11.500 0 0 0 5.500 5.500l1.500-2.100 4.300 1.700v2.700a2 2 0 0 1-2.200 2A15.500 15.500 0 0 1 4.600 6a2 2 0 0 1 2-2.200z',
   share: 'M12 15V4M8 7.500 12 3.500l4 4M6 11.500v7a1.500 1.500 0 0 0 1.500 1.500h9a1.500 1.500 0 0 0 1.500-1.500v-7', copy: 'M9 9h10v11H9zM5.500 15H5V4h10v1.500', edit: 'M5 19l1-4L16.500 4.500l3 3L9 18z'
 };
 function Ic(p) { return h('svg', { className: 'i ' + (p.c || ''), viewBox: '0 0 24 24', 'aria-hidden': true }, h('path', { d: IC[p.n] })); }
@@ -46,7 +47,7 @@ function Seg(p) {
   function place() { var b = box.current && box.current.querySelector('[aria-pressed=true]'); setR(b ? { l: b.offsetLeft, w: b.offsetWidth } : null); }
   useLayout(place, [p.v, p.items.length]);
   useEffect(function () { if (!window.ResizeObserver) return; var ro = new ResizeObserver(place); ro.observe(box.current); return function () { ro.disconnect(); }; }, []);
-  return h('div', { className: 'seg', ref: box, role: 'group', 'aria-label': p.label }, r && h('i', { style: { width: r.w, transform: 'translateX(' + r.l + 'px)' } }),
+  return h('div', { className: 'seg ' + (p.cls || ''), ref: box, role: 'group', 'aria-label': p.label }, r && h('i', { style: { width: r.w, transform: 'translateX(' + r.l + 'px)' } }),
     p.items.map(function (i) { return h('button', { key: i.v, type: 'button', 'aria-pressed': i.v === p.v, onClick: function () { p.on(i.v); } }, i.t, i.s && h('small', null, i.s)); }));
 }
 
@@ -492,11 +493,43 @@ function Tax(x) {
         h('h3', null, 'ยังไม่รวมในหน้านี้'), h('ul', null, ['ดอกเบี้ย ปันผล และเครดิตภาษีเงินปันผล', 'เงินก้อนตอนออกจากงาน และการขายบ้านหรือที่ดิน', 'การหักค่าใช้จ่ายตามจริง และการยื่นรวมกับคู่สมรส', 'ลดหย่อนค่าสร้างบ้านใหม่'].map(function (t) { return h('li', { key: t }, t); }))),
       h('p', { className: 'fine' }, 'ข้อมูลเก็บไว้ในเครื่องนี้เท่านั้น')));
 }
-var TOOLS = [['bmi', 'BMI', Bmi], ['ff', 'Fact-finding', Fact]].concat(window.TAX ? [['tax', 'ภาษี 2569', Tax]] : []);
+// ---------- โรงพยาบาลใน AIA Smart Network (ข้อมูลอยู่ hospitals.js) ----------
+var HQ = { q: '', k: '', p: '', all: false }, HK = [['', 'ทั้งหมด'], ['p', 'เอกชน'], ['g', 'รัฐ'], ['n', 'เข้าใหม่']], BKK = 'กรุงเทพมหานคร';
+var HALT = { 'กรุงเทพมหานคร': 'กทม bangkok bkk', 'นครราชสีมา': 'โคราช korat', 'พระนครศรีอยุธยา': 'ayutthaya', 'ชลบุรี': 'พัทยา pattaya', 'สุราษฎร์ธานี': 'สมุย samui', 'สงขลา': 'หาดใหญ่' };
+function hsKey(t) { return t.toLowerCase().replace(/[\s.\-()]/g, ''); }
+function hsPlain(n) { return n.replace(/^โรงพยาบาล\s*/, ''); }
+var HL = window.HOSP ? window.HOSP.list.map(function (r) { return { n: r[0], p: r[1], pv: r[2], nw: r[3], t: r[4], tel: r[5], a: hsKey(hsPlain(r[0])), b: hsKey(r[1]) + '|' + hsKey(r[6]) + '|' + hsKey(HALT[r[1]] || '') }; }) : [];
+var HP = HL.map(function (r) { return r.p; }).filter(function (p, i, l) { return l.indexOf(p) === i; }).sort(function (a, b) { return a === BKK ? -1 : b === BKK ? 1 : a.localeCompare(b, 'th'); });
+function Hosp(x) {
+  var [f, setF] = useState(HQ), q = f.q, top = useRef(null);
+  function set(o) { HQ = Object.assign({}, f, { all: false }, o); setF(HQ); }
+  function pick(o) { set(o); var b = top.current; if (b && b.getBoundingClientRect().top < 0) window.scrollTo(0, window.scrollY + b.getBoundingClientRect().top - 66); }
+  var words = q.replace(/โรงพยาบาล|(^|\s)รพ\.?/g, ' ').split(/\s+/).map(hsKey).filter(Boolean);
+  var list = HL.filter(function (r) { return (!f.k || (f.k === 'p' ? r.pv : f.k === 'g' ? !r.pv : r.nw)) && (!f.p || r.p === f.p) && words.every(function (w) { return r.a.indexOf(w) >= 0 || r.b.indexOf(w) >= 0; }); });
+  function rank(r) { var i = r.a.indexOf(words[0]); return i === 0 ? 0 : i > 0 ? 1 : 2; }
+  if (words.length) list = list.map(function (r, i) { return [rank(r), i, r]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (z) { return z[2]; });
+  if (!words.length && !f.p) list = list.slice().sort(function (a, b) { return HP.indexOf(a.p) - HP.indexOf(b.p); });
+  var shown = f.all ? list : list.slice(0, 30), flat = !!(words.length || f.p), groups = flat ? [['', shown]] : HP.map(function (p) { return [p, shown.filter(function (r) { return r.p === p; })]; });
+  function row(r) {
+    return h('li', { key: r.n + r.p, className: 'hs-r' }, h('div', null, h('b', null, r.n), h('p', null, h('span', { className: 'hs-k' + (r.pv ? ' pv' : '') }, r.pv ? 'เอกชน' : 'รัฐ'), !!r.nw && h('span', { className: 'hs-k nw' }, 'เข้าใหม่'), flat && h('span', null, r.p), h('span', { className: 'nw' }, r.t))),
+      h('a', { className: 'hs-t', href: 'tel:' + r.tel, 'aria-label': 'โทร ' + r.n + ' ' + r.t }, h(Ic, { n: 'phone' })));
+  }
+  return h('div', { className: 'hs', ref: top }, h('div', { className: 'find' }, h('div', { className: 'search' }, h(Ic, { n: 'search' }), h('input', { id: 'hq', type: 'text', value: q, placeholder: 'ชื่อ จังหวัด หรือเขต', 'aria-label': 'ค้นหาโรงพยาบาลใน AIA Smart Network', autoComplete: 'off', enterKeyHint: 'search', onChange: function (e) { pick({ q: e.target.value }); } }), q && h('button', { 'aria-label': 'ล้างคำค้น', onClick: function () { pick({ q: '' }); } }, h(Ic, { n: 'x' }))),
+      h(Seg, { label: 'ประเภทโรงพยาบาล', items: HK.map(function (k) { return { v: k[0], t: k[1] }; }), v: f.k, on: function (k) { pick({ k: k }); } })),
+    h('div', { className: 'hs-p' }, h('label', null, h('span', { className: 'tx-sr' }, 'จังหวัด'), h('select', { id: 'hp', value: f.p, onChange: function (e) { pick({ p: e.target.value }); } }, h('option', { value: '' }, 'ทุกจังหวัด'), HP.map(function (p) { return h('option', { key: p, value: p }, p); })), h(Ic, { n: 'chev' })), h('span', { className: 'mut sm', role: 'status', id: 'hs-n' }, list.length + ' แห่ง')),
+    h('p', { className: 'hs-i' }, f.k === 'n' ? 'เข้าเครือข่ายเมื่อ 18 พ.ย. 2569' : f.k === 'p' ? 'รายชื่อเอกชน ณ ' + window.HOSP.asof : 'โรงพยาบาลรัฐอยู่ในเครือข่ายทุกแห่ง แม้ไม่มีชื่อในหน้านี้'),
+    groups.filter(function (g) { return g[1].length; }).map(function (g) { return h('section', { key: g[0] }, g[0] && h('h2', { className: 'h2' }, g[0]), h('ul', null, g[1].map(row))); }),
+    list.length > shown.length && h('button', { className: 'btn', style: { marginTop: 14 }, onClick: function () { HQ = Object.assign({}, f, { all: true }); setF(HQ); } }, 'ดูอีก ' + (list.length - shown.length) + ' แห่ง'),
+    !list.length && h('div', { className: 'empty', style: { padding: '26px 8px' } }, h('p', { style: { color: 'var(--ink)', fontWeight: 600 } }, q ? 'ไม่เจอ "' + q.trim() + '"' + (f.k || f.p ? ' ในกลุ่มที่เลือก' : '') : 'ไม่มีโรงพยาบาลตามที่เลือก'), !f.k && !f.p && h('p', { className: 'sm', style: { marginTop: 6 } }, 'โรงพยาบาลรัฐอยู่ในเครือข่ายทุกแห่ง ส่วนเอกชนที่ไม่เจอ คือไม่มีในรายชื่อ ณ ' + window.HOSP.asof + ' ให้เช็กกับ AIA ก่อนเข้ารักษา'),
+      f.k || f.p ? h('button', { className: 'btn', style: { width: 'auto', margin: '14px auto 0' }, onClick: function () { pick({ k: '', p: '' }); } }, 'ค้นทุกประเภท ทุกจังหวัด') : h('button', { className: 'btn', style: { width: 'auto', margin: '14px auto 0' }, onClick: function () { pick({ q: '' }); } }, 'ดูทั้งหมด')),
+    h('section', { className: 'sec tx-about' }, h('h2', { className: 'h2' }, 'ก่อนเข้ารักษา'), h('ul', null, ['เช็กชื่อโรงพยาบาลในแอพ AIA+ อีกครั้ง เพราะ AIA เปลี่ยนรายชื่อได้', 'สิทธิ์เพิ่มความคุ้มครองใช้ได้ถึง 31 ธ.ค. 2570 กับสัญญาค่ารักษาที่ร่วมโครงการ', 'ถ้ารักษานอกเครือข่ายแล้วเคลมจากสัญญาที่ร่วมโครงการ สิทธิ์ส่วนเพิ่มจะสิ้นสุด ยกเว้นป่วยฉุกเฉินตามเงื่อนไขของโครงการ'].map(function (t) { return h('li', { key: t }, t); })),
+      h('p', { className: 'fine' }, 'รายชื่อ ณ ' + window.HOSP.asof + ' จากเว็บตัวแทนที่รวบรวมจากระบบค้นหาของ AIA สำหรับประกันรายบุคคล เงื่อนไขสิทธิ์จากอีเมล AIA ถึงลูกค้า 18 พ.ย. 2569')));
+}
+var TOOLS = [['bmi', 'BMI', Bmi], ['ff', 'Fact-finding', Fact]].concat(window.TAX ? [['tax', 'ภาษี 2569', Tax]] : []).concat(HL.length ? [['hosp', 'โรงพยาบาล', Hosp]] : []);
 function PageTools(x) {
   var i = Math.max(0, TOOLS.findIndex(function (t) { return t[0] === x.tool; })), was = useRef(i), dir = useRef(i ? 1 : -1), t = TOOLS[i];
   if (was.current !== i) { dir.current = i > was.current ? 1 : -1; was.current = i; }
-  return h('div', null, h('div', { style: { maxWidth: 420, margin: '4px auto 14px' } }, h(Seg, { label: 'เครื่องมือ', items: TOOLS.map(function (z) { return { v: z[0], t: z[1] }; }), v: t[0], on: x.setTool })), h('div', { key: t[0], className: 'page', style: { '--dir': dir.current, maxWidth: t[0] === 'tax' && wide.matches ? 1040 : 620, margin: 'auto' } }, h(t[2], x)));
+  return h('div', null, h('div', { style: { maxWidth: 420, margin: '4px auto 14px' } }, h(Seg, { label: 'เครื่องมือ', cls: 'fit', items: TOOLS.map(function (z) { return { v: z[0], t: z[1] }; }), v: t[0], on: x.setTool })), h('div', { key: t[0], className: 'page', style: { '--dir': dir.current, maxWidth: t[0] === 'tax' && wide.matches ? 1040 : 620, margin: 'auto' } }, h(t[2], x)));
 }
 
 // ---------- ใบเสนอ ----------
