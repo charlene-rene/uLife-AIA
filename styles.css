@@ -313,7 +313,7 @@ th:first-child,td:first-child{text-align:left}
 .tx-about p,.tx-about li{font-size:15px;color:var(--mut)}.tx-about h3{font-size:16px;font-weight:600;margin:14px 0 4px}.tx-about ul{list-style:disc;padding-left:20px}
 .tx-about a{color:var(--pur);display:inline-block;padding:5px 0}
 /* โรงพยาบาล (ขึ้นต้น hs-) */
-.seg.fit button{flex:1 1 auto;padding:3px 9px;white-space:nowrap}
+.seg.fit button{flex:1 1 auto;padding:3px 9px;white-space:nowrap}@media(min-width:520px){.seg.fit br{display:none}}
 .hs .find{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}@media(max-width:959px){.hs .find{top:calc(54px + env(safe-area-inset-top,0px));padding-top:8px}}
 .hs-p{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}
 .hs-p>.mut{flex:none;white-space:nowrap}.hs .search{max-width:none}

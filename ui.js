@@ -525,11 +525,11 @@ function Hosp(x) {
     h('section', { className: 'sec tx-about' }, h('h2', { className: 'h2' }, 'ก่อนเข้ารักษา'), h('ul', null, ['เช็กชื่อโรงพยาบาลในแอพ AIA+ อีกครั้ง เพราะ AIA เปลี่ยนรายชื่อได้', 'สิทธิ์เพิ่มความคุ้มครองใช้ได้ถึง 31 ธ.ค. 2570 กับสัญญาค่ารักษาที่ร่วมโครงการ', 'ถ้ารักษานอกเครือข่ายแล้วเคลมจากสัญญาที่ร่วมโครงการ สิทธิ์ส่วนเพิ่มจะสิ้นสุด ยกเว้นป่วยฉุกเฉินตามเงื่อนไขของโครงการ'].map(function (t) { return h('li', { key: t }, t); })),
       h('p', { className: 'fine' }, 'รายชื่อ ณ ' + window.HOSP.asof + ' จากเว็บตัวแทนที่รวบรวมจากระบบค้นหาของ AIA สำหรับประกันรายบุคคล เงื่อนไขสิทธิ์จากอีเมล AIA ถึงลูกค้า 18 พ.ย. 2569')));
 }
-var TOOLS = [['bmi', 'BMI', Bmi], ['ff', 'Fact-finding', Fact]].concat(window.TAX ? [['tax', 'ภาษี 2569', Tax]] : []).concat(HL.length ? [['hosp', 'โรงพยาบาล', Hosp]] : []);
+var TOOLS = [['bmi', 'BMI', Bmi]].concat(HL.length ? [['hosp', h(F, null, 'AIA Smart', h('br'), ' Network'), Hosp]] : [], window.TAX ? [['tax', 'ภาษี 2569', Tax]] : [], [['ff', 'Fact-finding', Fact]]); // ลำดับตามที่เจ้าของแอพขอ 1 ม.ค. 2570
 function PageTools(x) {
   var i = Math.max(0, TOOLS.findIndex(function (t) { return t[0] === x.tool; })), was = useRef(i), dir = useRef(i ? 1 : -1), t = TOOLS[i];
   if (was.current !== i) { dir.current = i > was.current ? 1 : -1; was.current = i; }
-  return h('div', null, h('div', { style: { maxWidth: 420, margin: '4px auto 14px' } }, h(Seg, { label: 'เครื่องมือ', cls: 'fit', items: TOOLS.map(function (z) { return { v: z[0], t: z[1] }; }), v: t[0], on: x.setTool })), h('div', { key: t[0], className: 'page', style: { '--dir': dir.current, maxWidth: t[0] === 'tax' && wide.matches ? 1040 : 620, margin: 'auto' } }, h(t[2], x)));
+  return h('div', null, h('div', { style: { maxWidth: 480, margin: '4px auto 14px' } }, h(Seg, { label: 'เครื่องมือ', cls: 'fit', items: TOOLS.map(function (z) { return { v: z[0], t: z[1] }; }), v: t[0], on: x.setTool })), h('div', { key: t[0], className: 'page', style: { '--dir': dir.current, maxWidth: t[0] === 'tax' && wide.matches ? 1040 : 620, margin: 'auto' } }, h(t[2], x)));
 }
 
 // ---------- ใบเสนอ ----------
