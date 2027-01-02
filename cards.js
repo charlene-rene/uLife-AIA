@@ -9,6 +9,11 @@ var TIERS = [
   { amt: 15000000, room: 6000, doc: 4000, med: 20000, dbl: '30 ล้าน' },
   { amt: 25000000, room: 9000, doc: 6000, med: 0, dbl: '50 ล้าน', opd: true }
 ];
+var PLUS = [
+  { amt: 1000000, room: 2000, doc: 1200, med: 20000, dbl: '2 ล้าน' },
+  { amt: 5000000, room: 4000, doc: 2400, med: 20000, dbl: '10 ล้าน' },
+  { amt: 10000000, room: 5000, doc: 3600, med: 20000, dbl: '20 ล้าน' }
+];
 function line(l, s, v, first, key) {
   return h('div', { key: key, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '7px 0', borderTop: first ? 'none' : '1px solid #eeeeee' } },
     h('div', { style: { minWidth: 0 } }, h('div', { style: { fontSize: 12, lineHeight: 1.4 } }, l), s ? h('div', { style: { fontSize: 10.5, color: '#777777', lineHeight: 1.35 } }, s) : null),
@@ -35,9 +40,9 @@ function lifeOf(rows) {
 window.Card = function (x) {
   var rows = x.plan.rows.filter(function (r) { return r.e.y > 0; }), cl = x.cl, all = x.items;
   function get(id) { return rows.filter(function (r) { return r.it.id === id; })[0]; }
-  var hh = get('hh') || get('hhnew');
+  var hh = get('hh') || get('hhnew') || get('hplus');
   if (!hh) return General(x, rows);
-  var t = TIERS[hh.it.o.p] || TIERS[1], ACT = 'เหมาจ่ายตามจริง', beg = hh.it.id === 'hhnew' && hh.it.o.m === 'beg';
+  var plus = hh.it.id === 'hplus', t = (plus ? PLUS : TIERS)[hh.it.o.p] || TIERS[1], ACT = 'เหมาจ่ายตามจริง', beg = hh.it.id === 'hhnew' && hh.it.o.m === 'beg';
   var list = [
     ['ค่าห้อง อาหาร บริการ รพ.', 'ICU เหมาจ่ายตามจริง', num(t.room) + ' บาท/วัน'],
     ['ค่าแพทย์ตรวจรักษา (ผู้ป่วยใน)', '', num(t.doc) + ' บาท/วัน'],
@@ -48,6 +53,7 @@ window.Card = function (x) {
   ];
   if (t.opd) list.push(['ผู้ป่วยนอก (OPD)', 'สูงสุด 30 ครั้ง/ปี', '2,000 บาท/ครั้ง']);
   if (hh.it.id === 'hhnew') list.push(['ส่วนที่จ่ายเองใน รพ. เครือข่าย', 'นอกเครือข่าย ' + (beg ? '30% ไม่เกิน 90,000' : '20% ไม่เกิน 60,000') + ' บาท/ครั้ง', beg ? '10% ไม่เกิน 10,000' : 'ไม่มี']);
+  if (plus) list.unshift(['ส่วนแรกที่จ่ายเอง', 'ใช้สวัสดิการบริษัทจ่ายส่วนนี้ได้', '20,000 บาท/ปี']);
   var ci = get('ci') || get('ciplus') || get('ciprocare') || get('cisc') || get('ciscp'), hb = get('hb') || get('hbextra'), life = lifeOf(rows);
   var ciName = ci && { ci: 'Multi-Pay CI', ciplus: 'CI Plus' }[ci.it.id] || ci && ci.p.name;
   var boxes = [];
@@ -56,7 +62,7 @@ window.Card = function (x) {
   var seen = [hh, ci, hb], rest = rows.filter(function (r) { return seen.indexOf(r) < 0 && !(r.p.cat === 'life' && life) && !(r.it.id === 'ciplus' && life && ci !== r && false); });
   return h('div', { style: { background: '#ffffff', fontFamily: FONT, color: '#222222' } },
     h('div', { style: { background: RED, color: '#ffffff', padding: '22px 24px 18px' } },
-      h('div', { style: { fontSize: 13, fontWeight: 500 } }, 'แผนประกันสุขภาพ เหมาจ่ายตามจริง'),
+      h('div', { style: { fontSize: 13, fontWeight: 500 } }, plus ? 'AIA Health Plus เหมาจ่าย เสริมประกันกลุ่ม AIA' : 'แผนประกันสุขภาพ เหมาจ่ายตามจริง'),
       h('div', null, h('span', { style: { fontSize: 42, fontWeight: 700, lineHeight: 1.1, letterSpacing: -.5 } }, num(t.amt)), h('span', { style: { fontSize: 14, fontWeight: 600, marginLeft: 7 } }, 'บาท/ปี'))),
     h('div', { style: { padding: '12px 24px 0' } },
       life ? h('div', { style: Object.assign({}, boxSt, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 9 }) },
@@ -73,7 +79,7 @@ window.Card = function (x) {
         rest.map(function (r, i) { return line(r.p.name, '', C.covText(r.it, all), !i, i); })) : null,
       h('div', { style: { marginTop: 14, borderTop: '1.5px solid ' + INK, paddingTop: 12 } },
         h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
-          h('div', { style: { fontSize: 12, fontWeight: 700, lineHeight: 1.4 } }, who(cl), h('br'), 'เบี้ยประมาณ' + (x.plan.vit.off ? ' (หลังลด Vitality)' : '')), amount(num(x.plan.net), 'บาท/ปี', 26, RED)), fine)),
+          h('div', { style: { fontSize: 12, fontWeight: 700, lineHeight: 1.4 } }, who(cl), h('br'), 'เบี้ยประมาณ' + (x.plan.vit.off ? ' (หลังลด Vitality)' : '')), amount(num(x.plan.net), 'บาท/ปี', 26, RED)), plus ? h('div', { style: { fontSize: 10.5, color: '#777777', lineHeight: 1.5, marginTop: 8 } }, 'Health Plus สมัครได้เฉพาะคนที่มีประกันสุขภาพกลุ่มของ AIA ในวันที่สมัคร') : null, fine)),
     foot(x.agent));
 };
 function General(x, rows) {
